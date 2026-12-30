@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>TULIP BLOOM — Для тебя</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #060509;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+    font-family: 'Courier New', Consolas, monospace;
+    color: #fff;
+  }
+  #box { position: relative; max-width: 96vw; max-height: 96vh; }
+  canvas {
+    display: block;
+    max-width: 96vw;
+    max-height: 96vh;
+    width: auto;
+    height: auto;
+    box-shadow: 0 0 80px rgba(255, 110, 150, 0.22);
+  }
+  #ui {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 36px 20px;
+    pointer-events: none;
+  }
+  .title {
+    text-align: center;
+    text-shadow: 0 0 18px rgba(255, 120, 160, 0.85), 2px 2px 0 #1a0d14;
+  }
+  .title h1 { font-size: 32px; letter-spacing: 5px; color: #ffe6ee; }
+  .title p { font-size: 12px; letter-spacing: 2px; color: #e2a8bc; margin-top: 6px; }
+  button {
+    pointer-events: auto;
+    background: linear-gradient(180deg, rgba(255,120,155,0.35), rgba(140,40,75,0.55));
+    border: 2px solid rgba(255, 195, 215, 0.75);
+    color: #fff;
+    padding: 12px 34px;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    cursor: pointer;
+    box-shadow: 0 0 22px rgba(255, 100, 145, 0.4), inset 0 0 10px rgba(255,255,255,0.18);
+    transition: 0.15s;
+  }
+  button:hover {
+    background: linear-gradient(180deg, rgba(255,140,175,0.55), rgba(180,55,95,0.75));
+    transform: scale(1.04);
+  }
+  #hud {
+    position: absolute;
+    top: 18px;
+    left: 22px;
+    right: 22px;
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-shadow: 1px 1px 0 #000, 0 0 10px rgba(255,150,180,0.6);
+    pointer-events: none;
+  }
+  /* Ретро-открытка PS2/PS3 */
+  #cardOverlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 5, 12, 0.72);
+    backdrop-filter: blur(4px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 24px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+  #cardOverlay.show { opacity: 1; pointer-events: auto; }
+  .postcard {
+    position: relative;
+    width: 100%;
+    max-width: 440px;
+    background: linear-gradient(145deg, #26131e 0%, #140b12 60%, #22101a 100%);
+    border: 2px solid #ff9ebb;
+    box-shadow: 0 0 40px rgba(255, 110, 160, 0.45), inset 0 0 25px rgba(255, 130, 170, 0.2);
+    padding: 32px 26px;
+    text-align: center;
+    transform: translateY(28px) scale(0.95);
+    transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  #cardOverlay.show .postcard { transform: translateY(0) scale(1); }
+  .postcard::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border: 1px dashed rgba(255, 180, 205, 0.45);
+    pointer-events: none;
+  }
+  .hearts-row {
+    font-size: 24px;
+    color: #ff6b9d;
+    letter-spacing: 8px;
+    text-shadow: 0 0 14px #ff4d88;
+    margin-bottom: 14px;
+  }
+  .postcard h2 {
+    font-size: 22px;
+    color: #ffe6ef;
+    letter-spacing: 2px;
+    margin-bottom: 14px;
+    text-shadow: 0 0 12px rgba(255, 130, 170, 0.7);
+  }
+  .postcard p {
+    font-size: 14px;
+    line-height: 1.65;
+    color: #f4ccd9;
+    margin-bottom: 24px;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="box">
+  <canvas id="c"></canvas>
+  <div id="hud">
+    <span id="sc">ЛЕПЕСТКИ: 0 / 30</span>
+    <span style="color:#ffd1e0;">ЛОВИ ЛЕПЕСТКИ!</span>
+  </div>
+  <div id="ui">
+    <div class="title" id="titleBox">
+      <h1>TULIP BLOOM</h1>
+      <p>СОБЕРИ 30 ОЧКОВ ДЛЯ СЮРПРИЗА</p>
+    </div>
+    <button id="startBtn">ИГРАТЬ</button>
+  </div>
+
+  <div id="cardOverlay">
+    <div class="postcard">
+      <div class="hearts-row">♥ ♥ ♥</div>
+      <h2>этот букет для тебя любовь моя</h2>
+      <p>
+        ты каждый день заставляешь меня лыбу давить<br><br>
+        очень сильно люблю тебя и люлютожеее♥
+      </p>
+      <button id="againBtn" style="font-size:13px; padding:10px 24px;">ЕЩЁ РАЗ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const W = 640, H = 854;
+const canvas = document.getElementById("c");
+canvas.width = W; canvas.height = H;
+const ctx = canvas.getContext("2d");
+
+const TULIPS = [
+  { p: [0, 2.25, -0.8], c: [235, 55, 85] },
+  { p: [-1.0, 2.05, -0.6], c: [250, 115, 155] },
+  { p: [1.0, 2.05, -0.5], c: [248, 195, 55] },
+  { p: [-1.6, 1.55, 0.0], c: [200, 115, 235] },
+  { p: [1.6, 1.55, 0.0], c: [250, 125, 80] },
+  { p: [-0.55, 1.65, -0.1], c: [255, 238, 225] },
+  { p: [0.55, 1.65, -0.1], c: [220, 40, 80] },
+  { p: [-1.1, 1.05, 0.6], c: [252, 165, 95] },
+  { p: [1.1, 1.05, 0.6], c: [245, 90, 140] },
+  { p: [0.05, 1.15, 0.6], c: [250, 210, 75] },
+  { p: [-0.5, 0.55, 1.1], c: [230, 70, 110] },
+  { p: [0.55, 0.55, 1.1], c: [185, 105, 225] }
+];
+
+let mode = "menu", score = 0;
+const PETALS = [], POPUPS = [], HEARTS = [];
+
+function spawnPetal(randomY = false) {
+  const gold = Math.random() < 0.25;
+  const col = gold ? [255, 220, 70] : TULIPS[(Math.random() * TULIPS.length) | 0].c;
+  PETALS.push({
+    x: (Math.random() - 0.5) * 4.4,
+    y: randomY ? (Math.random() * 9 - 4.5) : 4.7,
+    z: 1.4 + Math.random() * 0.8,
+    sp: (gold ? 1.25 : 0.8) + Math.random() * 0.45,
+    ph: Math.random() * 6.28,
+    col, gold, sx: 0, sy: 0
+  });
+}
+for (let i = 0; i < 20; i++) spawnPetal(true);
+
+const L = [-0.55, 0.65, 0.52];
+const YAW = -0.32, TILT = 0.24;
+
+function rot3(x, y, z) {
+  const cy = Math.cos(YAW), sy = Math.sin(YAW);
+  const cx = Math.cos(TILT), sx = Math.sin(TILT);
+  const x1 = x * cy - z * sy;
+  const z1 = x * sy + z * cy;
+  const y2 = y * cx - z1 * sx;
+  const z2 = y * sx + z1 * cx;
+  const sc = 1350 / (13 - z2);
+  return { x: W * 0.5 + x1 * sc, y: H * 0.56 - y2 * sc, z: z2, wx: x1, wy: y2, wz: z2 };
+}
+
+function openPostcard() {
+  mode = "card";
+  document.getElementById("hud").style.display = "none";
+  document.getElementById("cardOverlay").classList.add("show");
+  for (let i = 0; i < 28; i++) {
+    HEARTS.push({
+      x: Math.random() * W,
+      y: H + Math.random() * 200,
+      sp: 1.2 + Math.random() * 1.8,
+      sz: 12 + Math.random() * 14,
+      ph: Math.random() * 6.28
+    });
+  }
+}
+
+canvas.addEventListener("pointerdown", e => {
+  if (mode !== "play") return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (W / rect.width);
+  const my = (e.clientY - rect.top) * (H / rect.height);
+  for (let i = PETALS.length - 1; i >= 0; i--) {
+    const pt = PETALS[i];
+    if (Math.hypot(mx - pt.sx, my - pt.sy) < 38) {
+      const pts = pt.gold ? 30 : 10;
+      score = Math.min(30, score + pts);
+      POPUPS.push({ x: pt.sx, y: pt.sy, txt: `+${pts} ♥`, a: 1, gold: pt.gold });
+      PETALS.splice(i, 1);
+      spawnPetal(false);
+      document.getElementById("sc").textContent = `ЛЕПЕСТКИ: ${score} / 30`;
+      if (score >= 30) setTimeout(openPostcard, 350);
+      break;
+    }
+  }
+});
+
+function startGame() {
+  mode = "play";
+  score = 0;
+  HEARTS.length = 0;
+  document.getElementById("sc").textContent = "ЛЕПЕСТКИ: 0 / 30";
+  document.getElementById("titleBox").classList.add("hidden");
+  document.getElementById("startBtn").classList.add("hidden");
+  document.getElementById("cardOverlay").classList.remove("show");
+  document.getElementById("hud").style.display = "flex";
+}
+
+document.getElementById("startBtn").onclick = startGame;
+document.getElementById("againBtn").onclick = startGame;
+
+function render(now) {
+  const t = now * 0.001;
+  const bg = ctx.createRadialGradient(W * 0.3, H * 0.25, 20, W * 0.5, H * 0.5, H * 0.8);
+  bg.addColorStop(0, "#24171d");
+  bg.addColorStop(0.5, "#110d14");
+  bg.addColorStop(1, "#050408");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const tris = [];
+  const addTri = (p0, p1, p2, rgb, spec = 0.2) => {
+    const a = rot3(...p0), b = rot3(...p1), c = rot3(...p2);
+    const ux = b.wx - a.wx, uy = b.wy - a.wy, uz = b.wz - a.wz;
+    const vx = c.wx - a.wx, vy = c.wy - a.wy, vz = c.wz - a.wz;
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const nl = Math.max(Math.hypot(nx, ny, nz), 1e-6);
+    nx /= nl; ny /= nl; nz /= nl;
+    if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    const diff = Math.max(0.28, nx * L[0] + ny * L[1] + nz * L[2]);
+    const rim = Math.pow(1 - nz, 2.5) * 0.42;
+    const shine = Math.pow(Math.max(0, nz), 12) * spec * 165;
+    const r = Math.min(255, (rgb[0] * (diff + rim) + shine) | 0);
+    const g = Math.min(255, (rgb[1] * (diff + rim) + shine) | 0);
+    const bl = Math.min(255, (rgb[2] * (diff + rim) + shine) | 0);
+    tris.push({ pts: [a, b, c], col: `rgb(${r},${g},${bl})`, z: (a.z + b.z + c.z) / 3 });
+  };
+  const addQuad = (p0, p1, p2, p3, rgb, spec) => {
+    addTri(p0, p1, p2, rgb, spec);
+    addTri(p0, p2, p3, rgb, spec);
+  };
+
+  for (let i = -3; i <= 3; i++) {
+    const a0 = i * 0.42, a1 = (i + 1) * 0.42, h = 2.8 + (i % 2) * 0.35;
+    addTri([0, -1.8, 0], [Math.sin(a0)*2.5, h, -Math.cos(a0)*1.3 - 0.5],
+      [Math.sin(a1)*2.5, h, -Math.cos(a1)*1.3 - 0.5], [185, 145, 105], 0.1);
+  }
+
+  for (let i = 0; i < 18; i++) {
+    const a = i * 2.399 + Math.sin(t + i) * 0.03;
+    const r = 1.6 + (i % 3) * 0.35;
+    const tx = Math.sin(a) * r, tz = Math.cos(a) * r * 0.85, ty = 1.5 + (i % 4) * 0.35;
+    addQuad([0, -1.6, 0], [tx*0.6 - 0.16, ty*0.5, tz*0.6], [tx, ty, tz],
+      [tx*0.6 + 0.16, ty*0.5, tz*0.6], [65, 125, 45], 0.35);
+  }
+
+  TULIPS.forEach(({ p: [bx, by, bz], c: col }, idx) => {
+    const sway = Math.sin(t * 1.4 + idx) * 0.06;
+    const fx = bx + sway, fy = by, fz = bz + Math.cos(t * 1.2 + idx) * 0.05;
+    addQuad([-0.05, -1.8, 0], [0.05, -1.8, 0], [fx + 0.05, fy, fz], [fx - 0.05, fy, fz], [85, 135, 55], 0.25);
+
+    const op = 0.04 * Math.sin(t * 1.5 + idx * 0.7);
+    const bot = [fx, fy - 0.04, fz];
+    const dark = [col[0] * 0.78, col[1] * 0.78, col[2] * 0.78];
+    const light = [Math.min(255, col[0] + 28), Math.min(255, col[1] + 28), Math.min(255, col[2] + 28)];
+
+    for (let k = 0; k < 6; k++) {
+      const ang = (k * Math.PI) / 3 + 0.25;
+      const dx = Math.cos(ang), dz = Math.sin(ang);
+      const px = -dz, pz = dx;
+      const rMid = 0.34 + op, rTop = 0.17 + op * 0.8, wMid = 0.24, wTop = 0.11;
+
+      const mL = [fx + dx * rMid - px * wMid, fy + 0.46, fz + dz * rMid - pz * wMid];
+      const mR = [fx + dx * rMid + px * wMid, fy + 0.46, fz + dz * rMid + pz * wMid];
+      const tL = [fx + dx * rTop - px * wTop, fy + 0.96, fz + dz * rTop - pz * wTop];
+      const tR = [fx + dx * rTop + px * wTop, fy + 0.96, fz + dz * rTop + pz * wTop];
+      const tip = [fx + dx * (rTop - 0.03), fy + 1.07, fz + dz * (rTop - 0.03)];
+
+      const cUse = (k % 2 === 0) ? light : dark;
+      addQuad(bot, mL, tL, tR, cUse, 0.55);
+      addTri(bot, tR, mR, cUse, 0.55);
+      addTri(tL, tip, tR, light, 0.65);
+    }
+  });
+
+  for (let i = -3; i < 3; i++) {
+    const x0 = i * 0.55, x1 = (i + 1) * 0.55;
+    addTri([0, -1.85, 0.25], [x0 * 1.1, 0.55 - Math.abs(i)*0.12, 1.35],
+      [x1 * 1.1, 0.55 - Math.abs(i+1)*0.12, 1.35], [225, 195, 160], 0.15);
+  }
+  addQuad([-0.45, -1.85, 0.25], [0.45, -1.85, 0.25], [1.15, -3.55, 0.65], [-0.95, -3.45, 0.75], [205, 172, 138], 0.15);
+  addQuad([-0.48, -1.72, 0.35], [0.48, -1.72, 0.35], [0.46, -1.96, 0.35], [-0.46, -1.96, 0.35], [235, 110, 132], 0.6);
+  addQuad([0, -1.84, 0.45], [-1.15, -1.25, 0.55], [-1.35, -2.05, 0.60], [-0.2, -1.90, 0.48], [248, 145, 162], 0.7);
+  addQuad([0, -1.84, 0.45], [1.15, -1.25, 0.55], [1.35, -2.05, 0.60], [0.2, -1.90, 0.48], [225, 100, 120], 0.7);
+  addQuad([-0.1, -1.88, 0.48], [-0.75, -3.35, 0.75], [-0.45, -3.45, 0.80], [0.05, -1.92, 0.50], [230, 120, 138], 0.5);
+  addQuad([0.05, -1.88, 0.48], [0.85, -3.40, 0.75], [0.55, -3.50, 0.80], [-0.05, -1.92, 0.50], [205, 85, 105], 0.5);
+
+  PETALS.forEach(pt => {
+    pt.y -= pt.sp * 0.022;
+    if (pt.y < -4.7) { pt.y = 4.7; pt.x = (Math.random() - 0.5) * 4.4; }
+    const px = pt.x + Math.sin(t * 1.6 + pt.ph) * 0.25;
+    const scr = rot3(px, pt.y, pt.z);
+    pt.sx = scr.x; pt.sy = scr.y;
+
+    const rot = t * 2.2 + pt.ph, sz = pt.gold ? 0.22 : 0.17;
+    const dx = Math.cos(rot) * sz, dy = Math.sin(rot) * sz * 0.75;
+    addQuad([px - dx, pt.y - dy, pt.z], [px + dy, pt.y - dx, pt.z],
+      [px + dx, pt.y + dy, pt.z], [px - dy, pt.y + dx, pt.z], pt.col, pt.gold ? 0.95 : 0.6);
+  });
+
+  tris.sort((a, b) => a.z - b.z);
+  tris.forEach(tr => {
+    ctx.fillStyle = tr.col;
+    ctx.strokeStyle = tr.col;
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.moveTo(tr.pts[0].x, tr.pts[0].y);
+    ctx.lineTo(tr.pts[1].x, tr.pts[1].y);
+    ctx.lineTo(tr.pts[2].x, tr.pts[2].y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  // Всплывающие +10 ♥
+  for (let i = POPUPS.length - 1; i >= 0; i--) {
+    const p = POPUPS[i];
+    p.y -= 1.2; p.a -= 0.025;
+    if (p.a <= 0) { POPUPS.splice(i, 1); continue; }
+    ctx.font = "bold 18px Consolas, monospace";
+    ctx.fillStyle = p.gold ? `rgba(255, 225, 80, ${p.a})` : `rgba(255, 190, 210, ${p.a})`;
+    ctx.fillText(p.txt, p.x - 24, p.y);
+  }
+
+  // PS3 HDR-Bloom + сканлайны
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  ctx.filter = "blur(14px)";
+  ctx.globalAlpha = 0.36;
+  ctx.drawImage(canvas, 0, 0);
+  ctx.restore();
+
+  // Взлетающие сердечки при появлении открытки
+  HEARTS.forEach(h => {
+    h.y -= h.sp;
+    if (h.y < -30) h.y = H + 20;
+    const hx = h.x + Math.sin(t * 2 + h.ph) * 18;
+    ctx.font = `${h.sz}px sans-serif`;
+    ctx.fillStyle = "rgba(255, 110, 160, 0.75)";
+    ctx.fillText("♥", hx, h.y);
+  });
+
+  ctx.fillStyle = "rgba(0, 0, 0, 0.16)";
+  for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);
+
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
